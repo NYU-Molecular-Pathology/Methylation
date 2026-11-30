@@ -1646,7 +1646,8 @@ LoopSampleTabs <- function(params) {
         gb$CreateVariantsTabs(philipsIndels, snvTab)
         
         # Close the extra division only for cases with no variants
-        if (isTRUE(snvTab$Gene[[1L]] == "No variants called")) {
+        if (length(snvTab$Gene) == 1 && 
+            isTRUE(snvTab$Gene[[1L]] == "No variants called")) {
           cat("\n\n</div>\n\n")
         }
 
