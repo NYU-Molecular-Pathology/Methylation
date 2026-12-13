@@ -1073,55 +1073,70 @@ merge_xlsm_redcap_data <- function(runID) {
     return(unique(merged_data))
 }
 
-# MAIN: Generates Html reports with samplesheet.csv for V12_EPICV2 --------------------------------
-# Reusable REDCap import function
+
+# Reusable REDCap import function ---------------------------------------------
 ImportRedcap <- function(data, logfile) {
-    msgFunName(pipeLnk,"ImportRedcap")
-    if (nrow(data) == 0) {
+    tryCatch({
+        msgFunName(pipeLnk, "ImportRedcap")
+        
+        if (nrow(data) == 0) {
+            return(invisible(NULL))
+        }
+        
+        if (any(vapply(data, is.factor, logical(1)))) {
+            stop("Convert factor columns to REDCap raw codes before importing.")
+        }
+        
+        csv_data <- paste(
+            utils::capture.output(
+                utils::write.csv(data, row.names = FALSE, na = "")
+            ),
+            collapse = "\n"
+        )
+        
+        response <- httr::POST(
+            gb$apiLink,
+            body = list(
+                token = gb$ApiToken,
+                content = "record",
+                format = "csv",
+                type = "flat",
+                overwriteBehavior = "normal",
+                returnContent = "ids",
+                data = csv_data
+            ),
+            encode = "form"
+        )
+        
+        result <- httr::content(response, as = "text", encoding = "UTF-8")
+        
+        if (httr::http_error(response)) {
+            stop("REDCap import failed: ", result)
+        }
+        
+        cat(
+            format(Sys.time(), "[%Y-%m-%d %H:%M:%S] "),
+            "Imported IDs: ", result, "\n",
+            file = logfile,
+            append = TRUE,
+            sep = ""
+        )
+        
+        return(invisible(result))
+        
+    }, error = function(e) {
+        cat(
+            format(Sys.time(), "[%Y-%m-%d %H:%M:%S] "),
+            "ERROR: ", conditionMessage(e), "\n",
+            file = logfile,
+            append = TRUE,
+            sep = ""
+        )
+        
+        message("ImportRedcap: ", conditionMessage(e))
+        
         return(invisible(NULL))
-    }
-    
-    if (any(vapply(data, is.factor, logical(1)))) {
-        stop("Convert factor columns to REDCap raw codes before importing.")
-    }
-    
-    csv_data <- paste(
-        utils::capture.output(
-            utils::write.csv(data, row.names = FALSE, na = "")
-        ),
-        collapse = "\n"
-    )
-    
-    response <- httr::POST(
-        gb$apiLink,
-        body = list(
-            token = gb$ApiToken,
-            content = "record",
-            format = "csv",
-            type = "flat",
-            overwriteBehavior = "normal",
-            returnContent = "ids",
-            data = csv_data
-        ),
-        encode = "form"
-    )
-    
-    result <- httr::content(response, as = "text", encoding = "UTF-8")
-    
-    cat(
-        format(Sys.time(), "[%Y-%m-%d %H:%M:%S] "),
-        if (httr::http_error(response)) "ERROR: " else "Imported IDs: ",
-        result, "\n",
-        file = logfile,
-        append = TRUE,
-        sep = ""
-    )
-    
-    if (httr::http_error(response)) {
-        stop("REDCap import failed: ", result)
-    }
-    
-    return(invisible(result))
+    })
 }
 
 # MAIN: Generates Html reports with samplesheet.csv for V12_EPICV2 --------------------------------
@@ -1197,11 +1212,14 @@ makeHtmlReports <- function(runOrder = NULL, skipQC = FALSE, email = TRUE, redca
             CreateRedcapRecord(runID, recordWord = "regular", rd = rd_num)
         }
     }
+
     if (length(merged_data$sex) == 0) {
         merged_data$sex <- ""
     }else{
         merged_data$sex <- tolower(merged_data$sex)
+        merged_data$sex[!merged_data$sex %in% c("male", "female")] <- ""
     }
+
     ImportRedcap(merged_data, "REDCapImportLog.txt")
     
     qcVals <- NULL
@@ -1216,7 +1234,7 @@ makeHtmlReports <- function(runOrder = NULL, skipQC = FALSE, email = TRUE, redca
         
         ImportRedcap(qcVals, "REDCapQCimports.txt")
     }
-
+    
     if (grepl("TEST", runID)) {
         redcapUp <- email <- FALSE
     }
