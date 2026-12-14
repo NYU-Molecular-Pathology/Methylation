@@ -370,11 +370,16 @@ GetTotalPairs <- function(fixerrors) {
     return(totNum)
 }
 
+
 genSumFail <- function(failPlot, failTex, sf = gb$summaryFail) {
-    ftx = paste("<h4>The following samples **Failed", failTex, "QC:**</h4>")
+    failPlot <- unique(failPlot)
+
     if (length(failPlot) > 0) {
-        sf <- paste(sf, paste(ftx, paste0(failPlot, "</li>\n"), sep = "\n<li>"))
+        ftx <- paste("<h4>The following samples **Failed", failTex, "QC:**</h4>")
+        samples <- paste0("<li>", failPlot, "</li>", collapse = "\n")
+        sf <- c(sf, paste(ftx, samples, sep = "\n"))
     }
+
     return(sf)
 }
 
