@@ -70,12 +70,7 @@ smb://shares-cifs.nyumc.org/apps/acc_pathology/molecular
  ```
  curl -# -L https://raw.githubusercontent.com/NYU-Molecular-Pathology/Methylation/main/Meth_Scripts/runMeth.sh >$HOME/runMeth.sh
  ```
-#### 2. Open the shell script, paste your REDCap API token in the **methAPI** field on line 3, and save it.</br>  
- You can use `nano $HOME/runMeth.sh` </br>
- ```bash
- methAPI="XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"  #Paste your API Token here
- ```
-  + Note: Your API Token can be found in "All Samples DataBase" on the left-side panel called "API" in REDCap.  Explained [here](https://redcap.nyumc.org/apps/redcap/api/help/?content=tokens)
+#### 2.  Your API Token can be found in "All Samples DataBase" on the left-side panel called "API" in REDCap.  Explained [here](https://redcap.nyumc.org/apps/redcap/api/help/?content=tokens)
  
 #### 3. Add permissions to the script to be executable:
  ```ruby
@@ -111,10 +106,6 @@ The shell script takes the following positional arguments:<br>
 ```R
 methAPI='XXXXXXXX' # (hardcoded) Your REDCap API Token
 methRun=${1-NULL}  # methylation run id e.g. 22-MGDM17
-PRIORITY=${2-NULL} # string of prioritized RD-numbers
-runPath=${3-NULL}  # any custom directory to copy/run the idat files
-redcapUp=${4-NULL} # to upload to redcap or not if server down single char i.e. "T" or "F"
-runLocal=${5-NULL} # If the run directory should be executed without shared drives locally i.e. "T" or "F"
 ```
 ___
 
@@ -122,18 +113,16 @@ ___
 The four positional arguments from *runmeth.sh* are passed to the Rscript *methylExpress.R*:<br />
 `arg[1]` is the **`token`** for the API call ('#######################')<br />
 `arg[2]` is the **`RunID`** which if NULL runs the latest Clinical Worksheet *22-MGDM17*<br />
-`arg[3]` is the **`selectRds`** parameter which is to prioritize samples being run (NULL)<br />
-`arg[4]` is the **`baseFolder`** parameter which is optional if you want to run/save output to a different directory (NULL)<br />
 
 Alternatively, instead of passing the RunID to runmeth.sh, you can source and download this repository and then locally edit args in [methylExpress.R](https://github.com/NYU-Molecular-Pathology/Methylation/blob/main/R/methylExpress.R) to run manually.
 
 # 🧪 Run the Test Case
 After installation, test the pipeline from your terminal, by executing the test case:<br />
-```ruby
+```bash
 $HOME/runMeth.sh 21-MGDM_TEST
 ```
 or if you have not saved the runMeth.sh script locally:
-```ruby
+```bash
 /Volumes/CBioinformatics/Methylation/runMeth.sh 21-MGDM_TEST
 ```
 You can then check the output to confirm each html report was generated in the output directory: <br/>
