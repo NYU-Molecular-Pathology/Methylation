@@ -19,6 +19,11 @@
 <img src="screenshots/methylation_overview.png" alt="drawing" width="100%"/><br/>
 
 ## 💻 Essential Downloads
+You can avoid needing to install these requirements by using the apptainer container with this command below then running the runMeth.sh script:
+```
+/Volumes/CBioinformatics/Methylation/run_meth_apptainer.sh
+```
+
 You can automatically install these requirements using:
 ```
 /Volumes/CBioinformatics/Methylation/install_requirements.sh
@@ -37,12 +42,6 @@ Use **ARM** (-arm64.pkg) package downloads for *M1/M2 Macs* & **Intel** (-x86_64
 - [X] **Homebrew**: https://brew.sh/ <br />
 - [X] **Library Magic, Sqlite and Proj**: `brew install libmagic sqlite proj tcl-tk`<br />
 - [X] **Compilers+**: `brew install llvm aspell gdal autoconf automake gcc libgit2 openssl@3 zlib go pandoc git libffi`<br />
-
-<summary>NOTE</summary>
-
-You may need to unlock permissions before installing packages in the Mac's **System Preferences Privacy & Security Panel**:<br>
-https://github.com/NYU-Molecular-Pathology/Methylation/blob/main/Notes/SystemPermissions.md 
-
 ___
 
 # ❗First Time Running Classifier Pre-install packages
