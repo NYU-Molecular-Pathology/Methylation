@@ -829,6 +829,8 @@ launchEmailNotify <- function(runID) {
     com <- ifelse(isMC, "sample_qc", "sample_research")
     record_df <- data.frame(
         record_id = paste0(runID, "_QC"),
+        run_number = runID,
+        year_email = format(Sys.Date(), "%Y"),
         comments = com,
         stringsAsFactors = FALSE
     )
