@@ -2,9 +2,9 @@
 ## Script name: CopyOutput.R
 ## Purpose: Functions to copy methylation output files to zdrive and REDCap
 ## Date Created: June 13, 2022
-## Version: 1.0.1
+## Version: 1.0.2
 ## Author: Jonathan Serrano
-## Copyright (c) NYULH Jonathan Serrano, 2026
+## Copyright (c) NYULH Jonathan Serrano, 2027
 
 options(stringsAsFactors = FALSE)
 gb <- globalenv(); assign("gb", gb)
@@ -22,14 +22,7 @@ msgFunName <- function(pthLnk, funNam) {
 
 # Helper functions to color text background in messages
 mkBlue <- function(strVar) {return(crayon::white$bgBlue(strVar))}
-mkGrn <- function(strVar) {return(crayon::white$bgGreen$bold(strVar))}
 mkRed <- function(strVar) {return(crayon::white$bgRed$bold(strVar))}
-
-CheckDirMake <- function(newFolder) {
-    if (!dir.exists(newFolder)) {
-        fs::dir_create(newFolder)
-    }
-}
 
 MsgDF <- function(datObj) {
     if (class(datObj) != "data.frame") {
@@ -37,61 +30,6 @@ MsgDF <- function(datObj) {
     }
     message(paste0(capture.output(datObj), collapse = "\n"))
 }
-
-
-# Helper archive function: creates a "previous" folder when reports already exists
-SavePrevDir <- function(newFolder) {
-    msgFunName(cpOutLnk, "SavePrevDir")
-    message("\n", mkRed("Output folder already exists!"), "\n")
-    message(mkRed('Copying existing reports to a new folder named "Previous"'))
-    oldFi = dir(path = newFolder, full.names = T)
-    prevs = file.path(newFolder, "previous")
-    dir.create(prevs)
-    message(prevs)
-    fs::file_copy(path = oldFi, new_path = prevs)
-}
-
-
-Copy2TempDir <- function(fi2copy, runID) {
-    msgFunName(cpOutLnk, "Copy2TempDir")
-    tempDir <- file.path(fs::path_home(), runID)
-    if (!dir.exists(tempDir)) {dir.create(tempDir)}
-    fs::file_copy(fi2copy, tempDir, overwrite = T)
-    fi2copy <- dir(tempDir, pattern = ".html", full.names = T)
-    return(fi2copy)
-}
-
-
-CopyHtmlFiles <- function(newFolder, runID) {
-    msgFunName(cpOutLnk, "CopyHtmlFiles")
-    message(mkBlue("Copying Reports to output folder:"), "\n", newFolder)
-    fi2copy <- dir(getwd(), pattern = ".html", full.names = T)
-    if (length(fi2copy) >= 1) {
-        message(mkGrn("Found the following html reports..."), "\n")
-        MsgDF(fi2copy)
-    }else{
-        return(message(mkRed("No html reports to copy found!"), "\n"))
-    }
-    fi2copy <- Copy2TempDir(fi2copy, runID)
-    #fs::file_copy(fi2copy, newFolder, overwrite = T)
-}
-
-
-# FUN: Copies Reports to Z drive
-copy.to.clinical <- function(clinOut, runID, runYear) {
-    msgFunName(cpOutLnk, "copy.to.clinical")
-    newFolder <- file.path(clinOut, runYear, runID)
-    CheckDirMake(newFolder)
-    if (!dir.exists(newFolder)) {
-        message("Output Folder could not be created, htmls not copied to:\n", newFolder)
-    }
-    if (length(dir(path = newFolder, pattern = ".html", full.names = T)) > 0) {
-        SavePrevDir(newFolder)
-    }else{
-        CopyHtmlFiles(newFolder, runID)
-    }
-}
-
 
 # Lightweight REDCap API helpers (httr + base R)
 RedcapPost <- function(rcon, body) {
@@ -166,23 +104,6 @@ RedcapImportRecords <- function(rcon, data, logfile = NULL) {
     return(invisible(result))
 }
 
-# Checks REDCap record to see last edit in log
-redcap_last_edit <- function(rcon, record_id) {
-    redcap_logs <- utils::read.csv(
-        text = RedcapPost(rcon, list(
-            content = "log", format = "csv", returnFormat = "csv",
-            logtype = "record", record = record_id
-        )),
-        stringsAsFactors = FALSE
-    )
-    last_edit <- redcap_logs[1, "timestamp"]
-    last_action <- redcap_logs[1, "action"]
-    last_edit_date <- base::as.Date(last_edit, format = "%Y-%m-%d")
-    is_today <- last_edit_date == Sys.Date()
-    return(data.frame(is_today = is_today, last_action = redcap_logs[1, "action"]))
-}
-
-
 # Checks if field is already filled in REDCap returns boolean
 checkRedcapRecord <- function(recordName, fieldName = 'classifier_pdf') {
     msgFunName(cpOutLnk, "checkRedcapRecord")
@@ -235,52 +156,6 @@ import_redcap_data <- function(sh_Dat = NULL) {
     gb$msg_df(sh_Dat)
 
 }
-
-# FUNC: Warns if record already exists in REDCap with a Sentrix ID
-WarnSentrix <- function(record, isEmpty) {
-    msgFunName(cpOutLnk, "WarnSentrix")
-
-    if (record$barcode_and_row_column == isEmpty) {
-        txtMsg <- " already has the same Sentrix ID on REDCap: "
-        message(mkRed(record$record_id), txtMsg, isEmpty)
-    } else{
-        warning(mkRed("Different Sentrix ID is already on REDCap!"))
-        message("Samplesheet Sentrix ID is: ", record$barcode_and_row_column)
-        message("The Sentrix ID on REDCap is: ", isEmpty)
-        logFi_out <- paste(gb$runID, "import_log.tsv", sep = "_")
-        writeLogFi(record$record_id, isHtml = F, logFile = logFi_out)
-    }
-}
-
-# FUNC: Validates field is empty and imports data to REDCap
-ValidateRedImport <- function(record) {
-    msgFunName(cpOutLnk, "ValidateRedImport")
-    if (grepl("VAL", gb$runID) && !grepl("VAL", record$record_id)) {
-        record$record_id <- paste0(record$record_id, "_VAL")
-    }
-
-    isEmpty <- checkRedcapRecord(record$record_id, "barcode_and_row_column")
-    if (isEmpty) {
-        datarecord <- as.data.frame(record)
-        import_redcap_data(datarecord)
-    } else{
-        WarnSentrix(record, isEmpty)
-    }
-}
-
-
-loopRedcapImport <- function(data) {
-    msgFunName(cpOutLnk, "loopRedcapImport")
-    if (!is.null(data)) {
-        for (n in 1:nrow(data)) {
-            n_record = c(data[n, ])
-            ValidateRedImport(n_record)
-        }
-    } else{
-        message("Nothing imported to REDCap. Dataframe is null!")
-    }
-}
-
 
 GetRedcapCsv <- function(samsheet) {
     msgFunName(cpOutLnk, "GetRedcapCsv")
@@ -443,73 +318,6 @@ uploadToRedcap <- function(file.list, deskCSV = T, runNumb = NULL) {
         try(importDesktopCsv(rcon), outFile = "importDesktopRedcapLog.txt")
     }
 }
-
-
-check_validation <- function(sh_Dat) {
-    if (grepl("VAL", sh_Dat$run_number[1]) && !grepl("VAL", sh_Dat$record_id)) {
-        sh_Dat$record_id <- paste0(sh_Dat$record_id, "_VAL")
-    }
-    return(sh_Dat)
-}
-
-
-# Imports the xlsm sheet 3 data
-importSingle <- function(sh_Dat) {
-    msgFunName(cpOutLnk, "importSingle")
-
-    sh_Dat <- check_validation(sh_Dat)
-    recordName <- sh_Dat$record_id[1]
-
-    recordEmpty <- checkRedcapRecord(recordName, fieldName = "well_number")
-    if (recordEmpty) {
-        import_redcap_data(sh_Dat)
-    } else{
-        message(mkRed("Record Data not Uploaded:"), "\n", recordName)
-    }
-
-    htmlEmpty <- checkRedcapRecord(paste0(recordName))
-
-    rcon <- list(url = gb$apiLink, token = gb$ApiToken)
-    formData <- RedcapExportRecords(rcon, fields = "run_number", records = recordName)
-    record_run <- formData[1, "run_number"]
-    different_run <- sh_Dat$run_number[1] != record_run
-    if (different_run) {
-        rd_msg <- paste("RD-number", recordName, "was used on a previous run:")
-        message(mkRed(rd_msg), "\n", record_run)
-        log_fi_out <- paste(gb$runID, "import_log.tsv", sep = "_")
-        writeLogFi(recordName, isHtml = T, logFile = log_fi_out)
-    }
-
-    if (htmlEmpty) {
-        callApiFile(rcon, recordName)
-    } else{
-        message(mkRed("Record already has an HTML in REDCap:"), "\n", recordName[1])
-    }
-}
-
-
-MakeOutputDir <- function(runYear, clinDrv, runID, isMC) {
-    msgFunName(cpOutLnk, "MakeOutputDir")
-    researchOutDir = file.path(rschDrv, runID)
-    clinicalOutDir = file.path(clinDrv, "Results", runYear, runID)
-    runYear = ifelse(isMC, paste0("20", stringr::str_split_fixed(runID, "-", 2)[1]), runYear)
-    newFolder <- ifelse(isMC == T, clinicalOutDir, researchOutDir)
-    cat(crayon::white$bgCyan("Output Folder is:\n", newFolder))
-    CheckDirMake(newFolder)
-    return(newFolder)
-}
-
-
-grabAllRecords <- function(flds, rcon) {
-    msgFunName(cpOutLnk, "grabAllRecords")
-    message("Pulling REDCap data...")
-    library("dplyr")
-    dbCols <- RedcapExportRecords(rcon, fields = flds)
-    rd_df <- as.data.frame(dbCols)
-    rd_df <- rd_df %>% dplyr::mutate_all(~stringr::str_replace_all(., ",", ""))
-    return(rd_df)
-}
-
 
 GrabSpecificRecords <- function(flds, rd_num, rcon) {
     msgFunName(cpOutLnk, "GrabSpecificRecords")
@@ -714,8 +522,7 @@ CheckOutputScoresQC <- function(output, runID, redcap_db, fieldsToPull, rcon) {
         }
 
         filtered_output <- output %>% dplyr::select(-one_of(colnames(data_subset)))
-        merged_data <- merge(filtered_output, data_subset, by.x = "RD.number",
-                             by.y = "record_id")
+        merged_data <- merge(filtered_output, data_subset, by.x = "RD.number", by.y = "record_id")
         MsgDF(merged_data)
         return(merged_data)
     } else {
