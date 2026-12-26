@@ -2,10 +2,9 @@
 ## Script name: KnitScripts.R
 ## Purpose: Source of global scripts used by the PACT_consensus.Rmd file
 ## Date Created: August 10, 2022
-## Date Modified: April 20, 2026
-## Version: 1.0.2
+## Version: 1.0.3
 ## Author: Jonathan Serrano
-## Copyright (c) NYULH Jonathan Serrano, 2026
+## Copyright (c) NYULH Jonathan Serrano, 2027
 
 gb <- globalenv()
 assign("gb", gb)
@@ -167,17 +166,10 @@ pdfToolsPkgs <-
         'testthat'
     )
 
-suppressWarnings(librarian::shelf(pkgs, ask = FALSE, update_all = FALSE,
-                                  quiet = TRUE, dependencies = TRUE))
-suppressWarnings(librarian::shelf(pdfToolsPkgs, ask = FALSE, update_all = FALSE,
-                 quiet = TRUE, dependencies = TRUE))
+suppressWarnings(librarian::shelf(pkgs, ask = FALSE, update_all = FALSE, quiet = TRUE, dependencies = TRUE))
+suppressWarnings(librarian::shelf(pdfToolsPkgs, ask = FALSE, update_all = FALSE, quiet = TRUE, dependencies = TRUE))
 
 library("kableExtra")
-
-bold_line <- function() {
-  return(cat('<hr style="border:none; ' , 'height:3px; ' ,
-        'background-color:#000; ' , 'width:100%;" />\n'))
-}
 
 CheckMntDirs <- function(critialMnts, params) {
     outDir <- file.path(params$workDir, paste0(params$pactName, "_consensus"))
@@ -398,10 +390,7 @@ makePdfTab <- function(pdfFi, cnvTab, outDir) {
     cat(paste0("![In-house Facets Plot (Above)](", ngsPng, "){width=100%}"))
     cat("\n\n")
     if (nrow(cnvTab) > 0) {
-        newTa <- knitr::kable(cnvTab,
-                              row.names = F,
-                              "html",
-                              align = "c")
+        newTa <- knitr::kable(cnvTab, row.names = F, "html", align = "c")
         newTa <-
             kableExtra::kable_styling(
                 newTa,
@@ -678,27 +667,6 @@ makeDT <- function(tabNam,
     if (!is.null(rdNumb)) {
         return(makeRdTab(rdNumb, sam))
     }
-    if (stringr::str_detect(tabNam, "Info") == T) {
-        return(makeSpecimenTab(objDat))
-    } else{
-        return(MakeRegularTab(tabNam, objDat))
-    }
-}
-
-
-makeDT <- function(tabNam,
-                   objDat,
-                   pdfFi = NULL,
-                   rdNumb = NULL,
-                   sam = NULL,
-                   outDir = NULL) {
-    MakeTabColor(tabNam)
-    if (!is.null(pdfFi)) {
-        return(makePdfTab(pdfFi, cnvTab = objDat, outDir))
-    }
-    if (!is.null(rdNumb)) {
-        return(makeRdTab(rdNumb, sam))
-    }
     if (stringr::str_detect(tabNam, "Hotspots") == T) {
         return(PrintHotspotTable(objDat))
     }
@@ -860,87 +828,6 @@ checkDataDump <- function(sam, cnvTab) {
     return(cnvTab)
 }
 
-
-checkTumorPdf <-  function(samList, outDir) {
-    pngOutDir <- file.path(outDir, "cnvpng") # output copy of cnvPNG files
-    if (!dir.exists(pngOutDir)) {
-        dir.create(pngOutDir)
-    }
-    pdfList <- list.files(
-        outDir,
-        pattern = "*.pdf",
-        recursive = T,
-        full.names = T
-    )
-    if (length(pdfList) == 0) {
-        message("No PDFs found in current directory:\n", getwd())
-        message(
-            "Make sure this Runs Facet PDFs are availible in the directory:\n",
-            "/Volumes/molecular/Molecular/REDCap/cnv_facets\n",
-            "or copy facetpdf files to working directory"
-        )
-        stopifnot(length(pdfList) != 0)
-    }
-    toDrop <- samList$Paired_Normal != ""
-    tumors <- samList[toDrop, ] # drop controls/normals
-    row.names(tumors) <- 1:nrow(tumors) # re-number rows
-    if (length(pdfList) != nrow(tumors)) {
-        message(
-            "Number of sample rows ",
-            nrow(tumors),
-            " does not equal length of pdf files: ",
-            length(pdfList),
-            "\nCheck if any are missing:\n"
-        )
-        message("Tumors:")
-        print(tumors$Specimen_ID)
-        message("Files:")
-        print(pdfList)
-        stopifnot(length(pdfList) == nrow(tumors))
-    }
-    return(tumors)
-}
-
-# Converts FACETS PDF cnv facets to PNG format renamed as NGS name-------------
-convert.plots <- function(tumors, pdfList) {
-    stopifnot(class(tumors) == "data.frame")
-    ngsOrder <- unlist(lapply(
-        X = tumors$Paired_Normal,
-        FUN = function(X) {
-            base::which(stringr::str_detect(pdfList, X))
-        }
-    ))
-    ngsOrder = base::which(sapply(tumors$Specimen_ID, grepl, pdfList), arr.ind = T)[, "row"]
-    for (X in 1:nrow(tumors)) {
-        currCase <- tumors$Paired_Normal[X]
-        fileFind <- stringr::str_detect(pdfList, pattern = currCase)
-        pdfFile <- pdfList[fileFind]
-        pngName <- paste0(tumors$Test_Number[X], ".png")
-        message("PDF file: ", basename(pdfFile))
-        message("Matching NGS: ",
-                tumors$Test_Number[X],
-                " ",
-                tumors$Paired_Normal[X])
-        outputFile <- file.path("cnvpng", pngName)
-        if (!file.exists(outputFile)) {
-            tryCatch(
-                expr = {
-                    suppressWarnings(pdftools::pdf_convert(
-                        pdfFile,
-                        filenames = outputFile,
-                        dpi = 300
-                    ))
-                },
-                error = function(e) {
-                    message(e,
-                            "\nTry running:\nbrew install fontconfig --universal")
-                    system("brew update --auto-update")
-                }
-            )
-        }
-    }
-}
-
 # Copies Methylation CNV PNG files from Molecular to CBioinformatics
 GetMethCnv <- function(params, methDir) {
     methData <- gb$GetMethDf(params$pactName)
@@ -982,24 +869,6 @@ GetMethCnv <- function(params, methDir) {
         }
     }
 }
-
-# Checks if the facets pdfs have been converted to png ------------------------------------
-CopyPdfsPngs <- function(params) {
-    outDir <- file.path(params$workDir, paste0(params$pactName, "_consensus"))
-    samList <- gb$GetSamList(params$pactName, 2)
-    pdfDir <- file.path(outDir, "FACETpdfs") # input facet pdf directory
-    tumors <- checkTumorPdf(samList, outDir)
-    pdfList <- list.files(pattern = "*.pdf", recursive = T)
-    pdfList <- pdfList[!grepl("^0_", pdfList)]
-    if (length(pdfList) > 0) {
-        convert.plots(tumors, pdfList)
-        if (!dir.exists(pdfDir)) {
-            dir.create(pdfDir)
-        }
-        try(fs::file_move(pdfList, pdfDir), silent = T)
-    }
-}
-
 
 CheckHotspots <- function(params) {
     outDir <- file.path(params$workDir, paste0(params$pactName, "_consensus"))
@@ -1173,36 +1042,6 @@ printSnvs <- function(snvCsv, panel_607) {
     makeDT("Philips Filtered Indels", snvOut)
     cat("\n\n")
     return(snvOutDf)
-}
-
-
-printSpecInfo <- function(samCsv) {
-    samOut <- as.data.frame(read.delim(samCsv, sep = ","))[, c(1, 3:13)]
-    makeDT("Philips Specimen Info", samOut)
-    cat("\n\n")
-}
-
-
-printDiagInfo <- function(diagCsv) {
-    diagCsvCols <- c(
-        "Diagnostic Order",
-        "Orderer Name",
-        "Orderer NPI",
-        "Patient Name",
-        "Gender",
-        "Diagnosis Code",
-        "Diagnosis",
-        "Diagnosis for interpretation code",
-        "Diagnosis for interpretation",
-        "Tumor Stage"
-    )
-    samOut <- as.data.frame(read.csv(diagCsv, header = F))
-    filterCol <- paste0(samOut[1, ]) %in% diagCsvCols
-    samOut <- samOut[2, filterCol]
-    colnames(samOut) <- diagCsvCols
-    rownames(samOut) <- NULL
-    makeDT("Philips Diagnostic Info", samOut)
-    cat("\n\n")
 }
 
 # Renders error when csv file fails to be parsed ------------------------------------------------------------
