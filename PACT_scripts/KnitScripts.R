@@ -264,7 +264,7 @@ CheckMethPaths <- function(methData, methSheet) {
         newPath <- paste(currSplit, collapse = "/")
         methData[i, "Report Path"] <- newPath
     }
-    
+
     checkPaths <- stringr::str_replace_all(
         methData$`Report Path`,
         "smb://shares-cifs.nyumc.org/apps/acc_pathology",
@@ -272,7 +272,7 @@ CheckMethPaths <- function(methData, methSheet) {
     )
     checkPaths <- checkPaths[checkPaths != ""]
     anyPathsFalse <- file.exists(checkPaths) == F
-    
+
     if (any(anyPathsFalse)) {
         message("Some paths need to be fixed 'Report Path' column of in ",
                 methSheet,
@@ -317,21 +317,21 @@ GetMethDf <- function(pactName) {
 
 
 GetSamList <- function(pactName, listType = 1) {
-  
+
     is_sophia <- grepl("^[0-9]{2}", pactName)
     colFltr <- c("Test_Number", "Specimen_ID", "Tumor_Content")
     sam_col <- "Test_Number"
-    
+
     if (is_sophia) {
       colFltr <- c("TM_Number", "Sample_ID", "TUMOR_CASE_ID_BLOCK",
                    "Tumor_Content", "Tumor_DNA", "Normal_DNA")
       sam_col <- "TM_Number"
     }
-    
+
     if (listType == 2) {
         colFltr <- c(colFltr, "Paired_Normal")
     }
-    
+
     if (is_sophia) {
       samsheet <- list.files('.', "demux-samplesheet.csv", T)[1]
       message("Reading file: ", samsheet)
@@ -383,9 +383,9 @@ ReadQcFile <- function(pactName) {
 makePdfTab <- function(pdfFi, cnvTab, outDir) {
     ngsPng <- file.path(outDir, "ngs_cnv_png", paste0(pdfFi, ".png"))
     cat(
-        "<span style='color: red;'>",
-        "**Note**: CNV Amplifications are listed first,",
-        "below this image if available\n\n"
+      "<span style='color: red;'>",
+      "**Note**: CNV Amplifications are listed first,",
+      "below this image if available</span>\n\n"
     )
     cat(paste0("![In-house Facets Plot (Above)](", ngsPng, "){width=100%}"))
     cat("\n\n")
@@ -406,7 +406,7 @@ makePdfTab <- function(pdfFi, cnvTab, outDir) {
         cat("\n\nNo CNV data for this case\n\n")
         cat("\n\n")
     }
-    
+
 }
 
 
@@ -440,11 +440,11 @@ PrintHotspotTable <- function(objDat) {
         "<span style='color: red;'>",
         "**Note**: The Hotspot calls below are from the unfiltered VCF files.  Any called (YES) will be listed first</span>\n\n"
     )
-    
+
     # Reorder the data frame so that rows with "YES" are at the top
     rows_with_yes <- rowSums(objDat[, c("Strelka", "LoFreqSomatic", "Mutect")] == "YES") > 0
     sorted_objDat <- objDat[order(-rows_with_yes), ]
-    
+
     dtOpts <- list(
         scrollX = T,
         scrollY = T,
@@ -454,7 +454,7 @@ PrintHotspotTable <- function(objDat) {
         lengthChange = T,
         searchable = T
     )
-    
+
     datTab <- DT::datatable(
         sorted_objDat,
         style = "bootstrap",
@@ -463,7 +463,7 @@ PrintHotspotTable <- function(objDat) {
         height = "120%",
         width = "120%"
     )
-    
+
     # Apply the color to cells with "YES" in the specified columns
     datTab <- datTab %>%
         formatStyle(
@@ -471,13 +471,13 @@ PrintHotspotTable <- function(objDat) {
             backgroundColor = styleEqual("YES", "#64a463"),
             target = 'cell'
         )
-    
+
     # format "Common COSMIC Variant" column in italics
     variantCol <- which(stringr::str_detect(names(sorted_objDat), "Variant"))
     datTab <- datTab %>% formatStyle(variantCol, fontStyle = "italic")
-    
+
     dtTab <- htmltools::tagList(datTab)
-    
+
     print(dtTab)
     cat("\n\n")
 }
@@ -582,7 +582,7 @@ makeColorfulTab <- function(objDat) {
         " and **Tumor Depth >50**",
         "</span>\n\n"
     )
-    
+
     if (nrow(objDat) == 0) {
         cat("No calls after filtering")
     } else {
@@ -591,7 +591,7 @@ makeColorfulTab <- function(objDat) {
             kableExtra::kable_styling(bootstrap_options = c("striped", "hover")) %>%
             kableExtra::row_spec(0, extra_css = "font-weight: bold;") %>%
             kableExtra::scroll_box(height = "100%", width = "100%") %>%
-            print()
+            as.character() %>% knitr::raw_html() %>% cat()
     }
     cat("\n\n")
 }
@@ -629,7 +629,7 @@ make_igv_link_tab <- function(objDat) {
         cat("\n\n")
         return(invisible(NULL))
     }
-    
+
     # ---- hyperlink Test_Case -> IGV_URL (row-wise) ----
       url_safe <- ifelse(
           is.na(objDat$IGV_URL) | objDat$IGV_URL == "",
@@ -637,19 +637,19 @@ make_igv_link_tab <- function(objDat) {
           htmltools::htmlEscape(objDat$IGV_URL, attribute = TRUE)
       )
       text_safe <- htmltools::htmlEscape(objDat$Gene)
-      
+
       objDat$Gene <- sprintf(
         "<a href=\"%s\" target=\"_blank\" rel=\"noopener noreferrer\">%s</a>",
         url_safe, text_safe)
-  
+
     objDat <- ColorTable(objDat)
-    
+
     knitr::kable(objDat, format = "html", escape = FALSE, row.names = FALSE) %>%
         kableExtra::kable_styling(bootstrap_options = c("striped", "hover")) %>%
         kableExtra::row_spec(0, extra_css = "font-weight: bold;") %>%
         kableExtra::scroll_box(height = "100%", width = "100%") %>%
         print()
-    
+
     cat("\n\n")
 }
 
@@ -696,9 +696,9 @@ MakeHStab <- function(sam, hsDat, samList, outDir) {
 make_msi_tmb_tab <- function(tmb_row, msi_row) {
     tmb_cols <- c("SampleID", "VariantCaller")
     msi_cols <- c("SampleID", "Status", "TumorType")
-    
+
     idx2drop_tmb <- which(colnames(tmb_row) %in% tmb_cols) * -1
-    
+
     newTa1 <- knitr::kable(tmb_row[, idx2drop_tmb], row.names = F, "html")
     tmbTable <- kableExtra::kable_styling(
         newTa1,
@@ -709,9 +709,9 @@ make_msi_tmb_tab <- function(tmb_row, msi_row) {
     cat("\n*TMB DATA*\n")
     print(tmbTable)
     cat("\n\n")
-    
+
     idx2drop_msi <- which(colnames(msi_row) %in% msi_cols) * -1
-    
+
     newTa2 <- knitr::kable(msi_row[, idx2drop_msi], row.names = F, "html")
     msiTable <- kableExtra::kable_styling(
         newTa2,
@@ -755,13 +755,13 @@ parseCNV <- function(outPath, sam, cnvTab) {
     if (!is.null(sam_folder)) {
         cnvFi <- file.path(sam_folder, "aberration_cnv.csv")
     }
-    
+
     if (length(cnvFi) > 1) {
     info <- file.info(cnvFi)
     newest <- cnvFi[which.max(info$mtime)]
     cnvFi <- newest
     }
-    
+
     if (!file.exists(cnvFi)) {
         warning("File does not exist:\n", cnvFi, "\nSkipping Philips...")
         cnvTab$Gene <- "No Philips Data Dump CSV file availible, check ISPM for CNV"
@@ -842,14 +842,14 @@ GetMethCnv <- function(params, methDir) {
         return(message("No Methylation PNGs on this run!"))
     }
     to_copy <- methSamples[!file.exists(file.path(pngDir, methSamples))]
-    
+
     if (length(to_copy) == 0)
         return(message("All files have already been copied."))
-    
+
     for (mSam in to_copy) {
         methPath <- file.path(methDir, mSam)
         methOut <- file.path(pngDir, mSam)
-        
+
         if (file.exists(methPath)) {
             tryCatch(
                 fs::file_copy(methPath, methOut),
@@ -905,14 +905,13 @@ makeNewTab <- function(sam, samList, qcData, pactName) {
     currSam <- samList[samList$TM_Number == sam, "TUMOR_CASE_ID_BLOCK"]
   }
 
-  cat(' <div class="boxed"> ')
-  cat(paste0("\n\n# **", sam, "** {.tabset}", "\n\n"))
+  cat(paste0("\n\n# **", sam, "** {.tabset}\n\n"))
   cat(paste0("(", currSam[1], ")\n\n"))
   makeBamLink(sam, pactName)
   currQC <- grepl(paste(currSam, collapse = "|"), qcData$Sample)
   if (gb$is_sophia) {
     sam_qc_name <- samList[samList$TM_Number == sam, ]
-    b_numbers <- sam_qc_name[, c("Tumor_DNA", "Normal_DNA")] 
+    b_numbers <- sam_qc_name[, c("Tumor_DNA", "Normal_DNA")]
     currQC <- grepl(paste(b_numbers[b_numbers != 0], collapse = "|"), qcData$Sample)
   }
   qcTab <- qcData[currQC, 2:ncol(qcData)]
@@ -936,7 +935,7 @@ GetMethMatchInfo <- function(methData, theRd) {
     )
     newTa <- kableExtra::column_spec(newTa, 1:5, width = "5cm") %>%
       kableExtra::column_spec(11, background = "#ffd680")
-    
+
     cat("#### Methylation Full Report Link:")
     cat("\n\n")
     txtLink <- paste0("[", theRd, "](", rdDtRows$`Report Path`, ")")
@@ -1054,7 +1053,7 @@ PrintParseErr <- function(csvPath, tabTxt) {
 # Makes Abberations Tab ------------------------------------------------------------
 makeAbTab <- function(sam, panel_607, philipsFtp = "/Volumes/molecular/Molecular/Philips_SFTP") {
     dumpDir <- get_ngs_path(outPath = file.path(getwd(), "zipfiles"), sam)
-    
+
     if (is.null(dumpDir)) {
         td <- format(Sys.Date(), "%Y-%m-%d")
         zipFiN <- file.path(philipsFtp, paste0(sam, "_", td, ".zip"))
@@ -1062,15 +1061,15 @@ makeAbTab <- function(sam, panel_607, philipsFtp = "/Volumes/molecular/Molecular
         cat("Data dump not found:\n")
         return(cat(paste0(zipFiN, "\n\n")))
     }
-    
+
     snvCsv <- file.path(dumpDir, "aberration_snv.csv")
-    
+
     if (length(snvCsv) > 1) {
     info <- file.info(snvCsv)
     newest <- snvCsv[which.max(info$mtime)]
     snvCsv <- newest
     }
-    
+
     if (file.exists(snvCsv)) {
         philipsIndels <- tryCatch(
             printSnvs(snvCsv, panel_607),
@@ -1142,15 +1141,15 @@ cleanPhilTab <- function(philipsIndels) {
 compare_philips <- function(snvTab, philipsIndels) {
     snvTab$Same <- "Yes"
     snvTab$In.Philips <- "No"
-    
+
     genCols <- c("Gene", "Position")
     matched_rows <- logical(nrow(snvTab))
-    
+
     for (inhouse in seq_len(nrow(snvTab))) {
         row <- snvTab[inhouse, ]
         house_gene <- row[["Gene"]]
         genes <- unlist(stringr::str_split(house_gene, " "))
-        
+
         for (phil_row in seq_len(nrow(philipsIndels))) {
             indel_row <- philipsIndels[phil_row, ]
             if (any(sapply(genes, function(gene) all(c(gene, row["Position"]) == indel_row[genCols])))) {
@@ -1159,11 +1158,11 @@ compare_philips <- function(snvTab, philipsIndels) {
             }
         }
     }
-    
+
     snvTab$Same[!matched_rows] <- "No"
     snvTab$In.Philips[matched_rows] <- "Yes"
     combTab <- snvTab[order(snvTab$Same == "No", decreasing = TRUE), ]
-    
+
     return(combTab)
 }
 
@@ -1188,7 +1187,7 @@ MakeVAFtab <- function(sam, samList) {
             cat("Below are VAF distribution plots for MuTect2 and Strelka.")
             cat("\n\nCallers with insufficient post-filtering data may be omitted.\n\n")
             foundPngs <- vaf_pngs[sam_find]
-            
+
             for (vafPlot in foundPngs) {
                 vaf_png_file <- file.path(".", "VAF_plots", paste0(basename(vafPlot)))
                 caller <- stringr::str_split_fixed(basename(vafPlot), "_", 4)[1, 4]
@@ -1210,13 +1209,13 @@ MakeVAFtab <- function(sam, samList) {
 
 
 CreateVariantsTabs <- function(philipsIndels, snvTab) {
-  
+
   if (nrow(snvTab) > 0) {
     snvTab$Comments <- ""
     snvTab <- cleanTabCols(snvTab)
     sam_pos <- stringr::str_replace_all(snvTab$Position, ":", "_")
     snvTab$IGV_URL <- paste0(gb$IGV_URL, paste(snvTab$Test_Case, sam_pos, sep = "_"))
-  }  
+  }
 
   if (!is.null(philipsIndels)) {
       philipsIndels <- cleanPhilTab(philipsIndels)
@@ -1251,7 +1250,7 @@ makeOncoKbTab <- function(tabNam, objDat) {
     searching = F,
     paging = FALSE
   )
-    
+
     if (nrow(objDat) == 0) {
       cat("No matching OncoKB Level 1 genes called in-house")
     }else {
@@ -1263,7 +1262,7 @@ makeOncoKbTab <- function(tabNam, objDat) {
               options = dtOpts
           )
       )
-      
+
       cat("OncoKB Level 1 genes called from In-House Somatic Variant tab:")
       cat("\n\n")
       print(dtTab)
@@ -1313,11 +1312,11 @@ bold_center <- function(txt_in) {
 
 make_hs_metrics_tab <- function(sam, norm_metrics, tumor_metrics, tumorSams) {
   gb$MakeTabColor("HS Metrics")
-  
+
   if (gb$is_sophia ) {
     tumorSams$Test_Number <- tumorSams$TM_Number
   }
-  
+
   normals <- rownames(norm_metrics)
   tumors <- rownames(tumor_metrics)
   sam_match <- which(sam == tumorSams$Test_Number)
@@ -1330,32 +1329,32 @@ make_hs_metrics_tab <- function(sam, norm_metrics, tumor_metrics, tumorSams) {
     custom_order <- c("MEAN_TARG_CVG_normals",
                       "AT_DROPOUT_normals",
                       "GC_DROPOUT_normals", "PCT_250_CVG_normals", "FOLD_80_BASE_PENALTY_normals")
-    
+
     norm_row <- norm_metrics[norm_match, ]
     norm_row <- norm_row[, custom_order]
     old_cols <- colnames(norm_row)
-    
+
     stringr::str_replace_all(old_cols, c("_" = " ", "normals" = "")) -> new_cols
     colnames(norm_row) <- new_cols
-    
-    
+
+
     custom_order2 <- c("MEAN_TARG_CVG_tumors",
                       "AT_DROPOUT_tumors",
                       "GC_DROPOUT_tumors", "PCT_250_CVG_tumors", "FOLD_80_BASE_PENALTY_tumors")
-    
+
     tum_row <- tumor_metrics[tum_match, ]
     tum_row <- tum_row[, custom_order2]
     old_cols <- colnames(tum_row)
     stringr::str_replace_all(old_cols, c("_" = " ", "tumors" = "")) -> new_cols
     colnames(tum_row) <- new_cols
-    
+
     kableTab1 <- norm_row %>%
       knitr::kable(format = "html", row.names = TRUE) %>%
       kableExtra::kable_styling(full_width = FALSE)
     kableTab2 <- tum_row %>%
       knitr::kable(format = "html", row.names = TRUE) %>%
       kableExtra::kable_styling(full_width = FALSE)
-    
+
     cat("\n\n")
     bold_center("Tumor HS Metric Values")
     cat("\n\n"); print(kableTab2); cat("\n\n")
@@ -1385,23 +1384,23 @@ LoopSampleTabs <- function(params) {
     metrics_dir <- get_metrics_dir(run_id)
     norm_metrics <- read_merge_metrics(metrics_dir, "normals")
     tumor_metrics <- read_merge_metrics(metrics_dir, "tumors")
-    
+
     if (gb$is_sophia ) {
       sam_col <- "TM_Number"
       samList$Test_Number <- samList$TM_Number
     } else{
       sam_col <- "Test_Number"
     }
-    
+
     if (any(toDrop)) {
         ngs_drop <- samList[, sam_col][toDrop]
         toKeep <- !samList[, sam_col] %in% ngs_drop
         samList <- samList[toKeep, ]
     }
-    
+
     samsPaired <- names(table(samList[, sam_col]))[table(samList[, sam_col]) > 1]
     samList <- samList[samList[, sam_col] %in% samsPaired, ]
-    
+
     samples <- gb$GrabSamples(samList)
     hsDat <- gb$GrabHotspots(params)
     snvDt <- read.csv(paste0(pactName, "_desc.csv"))
@@ -1410,38 +1409,38 @@ LoopSampleTabs <- function(params) {
     toKeep <- demux_sh$Paired_Normal != ""
     tumorSams <- demux_sh[toKeep, ]
     rownames(tumorSams) <- NULL
-    
+
     tmb_tsv <- "./TMB_MSI/annotations.paired.tmb.validation.2callers.tsv"
     msi_tsv <- "./TMB_MSI/msi_validation.tsv"
     #onco_wsh <- "/Volumes/CBioinformatics/jonathan/pact/OncoKB-Level1-Genes-Feb2025.xlsx"
     onco_wsh <- "/Volumes/CBioinformatics/jonathan/pact/OncoKB-Level1-Genes-Mar2026.xlsx"
     gene_list <- "/Volumes/CBioinformatics/jonathan/pact/panel_607_genes.csv"
-    
+
     panel_607 <- as.data.frame(read.table(gene_list, sep = ",", header = T))[, 1]
-    
+
     tmb_dat <- as.data.frame(read.table(tmb_tsv, sep = "\t", header = T))
     msi_dat <- as.data.frame(read.table(msi_tsv, sep = "\t", header = T))
     onco_dat <- as.data.frame(readxl::read_xlsx(onco_wsh))
-    
+
     onco_genes <- unique(onco_dat$Gene)
-    
+
     year_dir <- paste0("20", substr(params$pactName, 1, 2))
     res_dir <- '/Volumes/molecular/MOLECULAR LAB ONLY/NYU PACT Patient Data/Results/Bioinformatics'
     cnv_tsv <- file.path(res_dir, year_dir, params$pactName, 'cnv.tsv')
 
     cnv_df <- NULL
-    
+
     if (file.exists(cnv_tsv)) {
       cnv_df <- read.table(cnv_tsv, header = TRUE, sep = "\t")
       cnv_cols <- c("gene", "chromosome", "start", "end", "log2", "depth", "cn", "Tumor", "Normal")
       cnv_df <- cnv_df[, cnv_cols]
-      
+
     }
     for (sam in samples) {
         message("SAMPLE: ", sam)
         makeNewTab(sam, samList, qcData, pactName)
         sam_match <- which(sam == tumorSams[, sam_col])
-        
+
         if (length(sam_match > 0)) {
             sam_id <- tumorSams$Sample_ID[sam_match]
             tmb_match <- tmb_dat$SampleID == sam_id
@@ -1450,11 +1449,11 @@ LoopSampleTabs <- function(params) {
             msi_row <- msi_dat[msi_match, ]
             make_msi_tmb_tab(tmb_row, msi_row)
         }
-        
+
         snvDt <- CheckMissedSam(sam, snvDt, pactName)
         samRows <- snvDt$Test_Case == sam
         cnvTab <- snvDt[samRows & snvDt$Variant == "CNV", ]
-        
+
         if (gb$is_sophia == FALSE) {
           cnvTab <- checkDataDump(sam, cnvTab)
         } else {
@@ -1466,29 +1465,23 @@ LoopSampleTabs <- function(params) {
             }else {
               cnvTab <- NULL
             }
-            
+
           }else{
             cnvTab <- NULL
           }
-          
+
         }
         make_hs_metrics_tab(sam, norm_metrics, tumor_metrics, tumorSams)
-        
+
         snvTab <- snvDt[samRows & snvDt$Variant == "SNV", ]
-        
+
         if (gb$is_sophia == FALSE) {
             philipsIndels <- makeAbTab(sam, panel_607)
         } else {
             philipsIndels <- NULL
         }
-        
+
         gb$CreateVariantsTabs(philipsIndels, snvTab)
-        
-        # Close the extra division only for cases with no variants
-        if (length(snvTab$Gene) == 1 && 
-            isTRUE(snvTab$Gene[[1L]] == "No variants called")) {
-          cat("\n\n</div>\n\n")
-        }
 
         if (!is.null(cnvTab)) {
           #cnvTab <- subset(cnvTab, select = -Variant)
@@ -1502,30 +1495,27 @@ LoopSampleTabs <- function(params) {
           methCn <- methData[methData[, "Test_Number"] == sam, ]
             makeMethTab(sam, methCn, methData)
         }
-        
+
         if (!is.null(hsDat)) {
             MakeHStab(sam, hsDat, samList, outDir)
         }
         cat("\n\n")
         MakeVAFtab(sam, samList)
         cat("\n\n")
-        
+
         onco_df <- as.data.frame(
           matrix(nrow = 0, ncol = ncol(onco_dat),
                  dimnames = list(NULL, colnames(onco_dat)))
           )
-        
+
         if (any(snvTab$Gene %in% onco_genes)) {
           genes_found <- unique(snvTab$Gene[snvTab$Gene %in% onco_genes])
           onco_sub <- onco_dat[onco_dat$Gene %in% genes_found,]
           rownames(onco_sub) <- NULL
           onco_df <- onco_sub
         }
-        
+
         makeOncoKbTab("OncoKB Level 1 Genes", onco_df)
-        
-        cat(' </div> ')
-        
     }
 }
 
@@ -1552,7 +1542,7 @@ loadHtmlTag <- function() {
 
 RenamePngs <- function(tumors, pngList, ngsPngDir) {
     stopifnot(class(tumors) == "data.frame")
-  
+
     if (gb$is_sophia ) {
       sam_col <- "TUMOR_CASE_ID_BLOCK"
     } else{
@@ -1620,7 +1610,7 @@ ListNonMatching <- function(pngList, tumors, pngOutDir) {
     } else{
       sam_col <- "Specimen_ID"
     }
-  
+
   if (length(pngList) < nrow(tumors)) {
         nonContainedIDs <-
             sapply(tumors[, sam_col], function(id) {
@@ -1684,7 +1674,7 @@ CheckTumorPngs <- function(samList, outDir) {
         full.names = T
     )
     pngList <- pngList[!grepl("^0_", basename(pngList))]
-    
+
     if (length(pngList) == 0) {
         message("No CNV PNG Facets found in current directory:\n",
                 pngOutDir)
@@ -1694,15 +1684,15 @@ CheckTumorPngs <- function(samList, outDir) {
         )
         stopifnot(length(pngList) != 0)
     }
-    
+
     tumors <- samList[samList$Paired_Normal != "", ] # drop controls/normals
-    
+
     if (gb$is_sophia ) {
       sam_col <- "TM_Number"
     } else{
       sam_col <- "Test_Number"
     }
-    
+
     dupe_sams <- duplicated(tumors[, sam_col])
     if (any(dupe_sams)) {
       stop(c(
@@ -1711,11 +1701,11 @@ CheckTumorPngs <- function(samList, outDir) {
         ))
     }
     row.names(tumors) <- 1:nrow(tumors) # correct row numbering
-    
+
     if (length(pngList) != nrow(tumors)) {
         pngList <- ListNonMatching(pngList, tumors, pngOutDir)
     }
-    
+
     ngsPngDir <- file.path(outDir, "ngs_cnv_png")
     if (!dir.exists(ngsPngDir)) {
         dir.create(ngsPngDir)
